@@ -1,8 +1,9 @@
 import json
+import os
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-LOG_DIR = Path(__file__).parent / '.logs'
+LOG_DIR = Path(os.getenv('DB_DIR', str(Path(__file__).parent / '.logs')))
 LOG_PATH = LOG_DIR / 'sessions.jsonl'
 _lock = threading.Lock()
 

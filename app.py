@@ -192,9 +192,9 @@ def api_register():
 def api_login():
     data = request.json or {}
     username = (data.get('username') or '').strip()
-    # The env admin is a separate door: it stays open when student password
-    # login is switched off for a lab, so the panels stay reachable.
-    if not _settings.load()['password_login'] and username != users.ENV_ADMIN_USERNAME:
+    # The env accounts (admin, demo teacher) are a separate door: they stay open
+    # when student password login is switched off for a lab, so the panels stay reachable.
+    if not _settings.load()['password_login'] and username not in users.ENV_ACCOUNTS:
         return (jsonify({'error': 'Password login is turned off. Sign in with Google.'}), 403)
     keys = _login_keys(username)
     wait = _login_limiter.retry_after(*keys)
@@ -1428,9 +1428,9 @@ def api_admin_auto_research(cid):
         manifest = _cur.load(cid)
     except FileNotFoundError:
         return (jsonify({'error': 'Curriculum not found'}), 404)
-    tavily_key = os.environ.get('TAVILY_API_KEY', '').strip()
+    tavily_key = (os.environ.get('TAVILY_KEY') or os.environ.get('TAVILY_API_KEY', '')).strip()
     if not tavily_key:
-        return (jsonify({'error': 'TAVILY_API_KEY not set in .env'}), 400)
+        return (jsonify({'error': 'TAVILY_KEY not set in .env'}), 400)
     api_key = os.environ.get('API_KEY', '').strip()
     name = manifest.get('name', cid)
     flavour = manifest.get('prompt_flavour', name)

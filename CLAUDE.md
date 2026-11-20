@@ -79,8 +79,8 @@ git config core.hooksPath hooks
 
 **Env vars the app reads:**
 - `API_KEY` — LLM provider key (Groq / OpenAI-compat). `ingest.py` also accepts `GROQ_API_KEY`
-- `TAVILY_KEY` — past-papers web search. **Bug:** admin auto-research (`app.py`) reads
-  `TAVILY_API_KEY` instead, so it never sees the key in `.env`
+- `TAVILY_KEY` — past-papers web search and admin auto-research (auto-research also
+  accepts the old name `TAVILY_API_KEY`)
 - `DB_DIR` (default `.logs/`), `CHROMA_DIR` (default `data/chroma/`)
 - `DEV_PANEL_KEY` — the secret path segment for `/dev/<key>`
 - `ADPASS` — password for the `4dmin` admin login (no stored hash); `ADMIN_PANEL_KEY` — path segment for `/admin2/<key>`. Neither is in `.env.example` yet
@@ -173,9 +173,8 @@ still valid.
 **Open — security:** `[ANSWER: X]` reaches the browser from `/api/papers` and
 `/api/practice_from_error`; no CSRF; curricula have no owner.
 
-**Open — correctness:** admin auto-research reads `TAVILY_API_KEY`
-(see Env vars); generated MCQs put every answer on A; notes model makes arithmetic
-slips; `sessionlog.LOG_DIR` ignores `DB_DIR` (tests write to the real log).
+**Open — correctness:** generated MCQs put every answer on A; notes model makes arithmetic
+slips.
 
 **Open — features:** quiz bank has no editing UI; ingest doesn't run on container
 start; Manim renderer; quiz photo grading; `bench/graviton_standalone.py` has a stale

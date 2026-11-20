@@ -1,0 +1,81 @@
+# CI: runs on every push and pull request to main.
+#
+# Everything here is free: no API keys, no LLM calls, no AWS. The paid evals
+# (vision, hint ladder, check cases) stay manual because they burn the Groq
+# daily budget — see CLAUDE.md "Free-tier limits bite hard on vision".
+#
+# Jobs run in parallel; any red job blocks a green tick on the commit.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:          # "Run workflow" button in the Actions tab
+
+# A newer push to the same branch cancels the run still going on the old one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: No API keys in tracked files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/scan_secrets.sh
+
+  frontend:
+    name: Frontend JS parses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node ci/check_js.mjs
+
+  python:
+    name: Lint + regressions + smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'   # matches the Dockerfile and the Graviton box
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: pyflakes
+        run: git ls-files '*.py' | xargs python -m pyflakes
+      - name: Regression checks (free, no model calls)
+        run: python -m evals.run --only regress
+      - name: Step checker unit tests (fake LLM)
+        run: python -m evals.test_step_checkers
+      - name: Flask smoke tests
+        run: python ci/smoke_test.py
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (not pushed)
+        run: docker build -t edkernel:ci .
+      - name: Image starts and serves the page
+        run: |
+          docker run -d --name edk -p 5000:5000 edkernel:ci
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5000/ || true)
+            [ "$code" = "200" ] && echo "up after ${i}s" && exit 0
+            sleep 1
+          done
+          docker logs edk
+          exit 1
