@@ -164,8 +164,10 @@ classes are in `curricula_archive/`. Lab quiz = 10 MCQs (user's 8 straight-line 
 circle); the tutor/Questions tab still use the old 5 circle questions. Tutor avatar is
 the user's character — smiles when the student is right.
 
-**Auth:** Google sign-in built, never round-tripped (no client ID; needs https or
-localhost). Guest mode: same name **resumes** the same account — two students with
+**Auth:** Google sign-in works on **localhost** — first real round trip 2026-11-26
+(Google Cloud client in Testing mode, keys in `.env` as `GOOGLE_CLIENT_ID` /
+`GOOGLE_CLIENT_SECRET`; new account = student, `!oauth`). The live site still has
+no Google sign-in: it needs https (domain + ALB cert) and its own production client. Guest mode: same name **resumes** the same account — two students with
 one name share it. With auth off, `/chats` + `/api/dev` are open to the network.
 `4dmin` can be registered as a student first. API keys minted while auth was off are
 still valid.

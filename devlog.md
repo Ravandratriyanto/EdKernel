@@ -5930,3 +5930,114 @@ and confirmed the next day: the live page has the change, rollout COMPLETED.
   it was removed); answer keys from `/api/papers`; no CSRF.
 - **Deadline: 2026-10-26 11:45pm PDT.** The video is recorded but not edited
   or submitted.
+
+## Session 41 — 2026-11-26
+
+**OAuth2 day.** The user asked for "an authenticator". I read that as an
+authenticator app (TOTP) and built its front end before the user said they
+meant OAuth2, so that was thrown away. Then Google sign-in, built in session
+37, did its first real round trip on localhost. Last, a plan (not built) for
+HTTPS on the live site through CloudFront. Commits `119bff1` (Reports,
+2026-10-27) and `392b628` (CI addition, 2026-11-20) are not covered here;
+they were never logged.
+
+### Detour: the wrong "authenticator"
+I built a TOTP front end: a shield button and setup panel in `index.html`,
+a code step on the `index` / `admin` / `teacher` login forms, and
+`qrcode-generator` 1.4.4 in `static/vendor/`. I also wrote out the
+`users.py` / `app.py` code for the user to type, and checked `_totp_code`
+against the RFC 6238 test values (6/6). The user: "I mean OAuth2 mate."
+My revert was blocked by the permission check, so the user ran the
+`git checkout` and `rm` themselves. Nothing of it is left, and the back end
+was never typed. **My mistake:** "authenticator" was ambiguous, and OAuth2
+(Google sign-in) was already in the code. One look at the code and a
+one-line question would have saved the detour.
+
+### Google sign-in: first real round trip (localhost)
+- **Already there since session 37:** Authlib, `/auth/google` and its
+  callback, `users.user_for_google()`, the buttons. It had never worked
+  because there were no keys.
+- **Google Cloud (done by the user):** consent screen External, Testing
+  mode, their own Gmail as the test user. Web application client with
+  redirect URIs `http://localhost:5000/auth/google/callback` and
+  `http://127.0.0.1:5000/auth/google/callback`, no JavaScript origins.
+- **Wrong names in `.env`.** The keys went in as `CLIENTID` /
+  `CLIENTSECRET`, but the app reads `GOOGLE_CLIENT_ID` /
+  `GOOGLE_CLIENT_SECRET` (`app.py:90`), so they were ignored. I renamed the
+  two names with `sed`; the values were not touched or printed. `.env` is
+  still gitignored and `.env.example` is still blank.
+- **Checked before the user tried.** With dummy keys, `/auth/google` gave a
+  302 to `accounts.google.com`: `redirect_uri` follows the host you open the
+  app on, scope is `openid email profile`, and state and nonce are present.
+  With the real keys I followed Google's first hop without cookies. Both
+  registered addresses landed on the sign-in page (`/v3/signin/identifier`).
+  An address that was never registered landed on `/signin/oauth/error`, so
+  the check really tells good from bad.
+- **Live result.** The user signed in at 09:02:14. The callback sent a 302
+  to `/`, not to `/?auth_error=`. In the local `.logs/users.db` there is one
+  Google account: id 2, role student, `password_hash` `!oauth`, the
+  `google_sub` saved, and one live session created the same second.
+- The Auth line in `CLAUDE.md` is updated ("works on localhost").
+
+### HTTPS for the live site: plan only, nothing built
+- **Why the ALB can't do it alone:** a certificate must be for a domain you
+  own, and nobody can get one for `*.elb.amazonaws.com`.
+- **Plan: CloudFront in front of the ALB.** It gives a free
+  `https://dxxxx.cloudfront.net` address with Amazon's certificate, in the
+  existing account, and no domain or ID check is needed. Settings:
+  - origin = the ALB, HTTP only, port 80
+  - viewer protocol: redirect HTTP to HTTPS
+  - all HTTP methods (the app POSTs)
+  - `CachingDisabled` and `AllViewer`
+  - origin response timeout 60s (the default is 30)
+  - no WAF (it costs money)
+- **App change, for the user to type (not done yet):** a
+  `GOOGLE_REDIRECT_URI` env var next to `GOOGLE_ALLOWED_DOMAIN`, used in
+  `auth_google` (`app.py:264`) as
+  `GOOGLE_REDIRECT_URI or url_for('auth_google_callback', _external=True)`.
+  The reason: the ALB sets `X-Forwarded-Proto` to its own listener (`http`),
+  and the host is the ALB's, so `url_for` would build the wrong callback.
+  Authlib keeps the redirect address with the state, so the callback route
+  needs no change.
+- **Then:**
+  - add `https://dxxxx.cloudfront.net/auth/google/callback` in the Google
+    console
+  - ECS task definition: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+    `GOOGLE_REDIRECT_URI`, `OLLM_HTTPS=1`, `BEHIND_PROXY=1`, and
+    `FLASK_SECRET_KEY` if it isn't there already
+  - redeploy
+  - **Publish app** in Google so students who aren't test users can sign in
+- **Other route:** your own domain on Route 53 (about $15 a year) with a
+  free ACM certificate on the ALB. The registrar asks for name, address and
+  phone (an ICANN rule) plus an email confirmation; no ID for a `.com`.
+
+### Known issues / honest gaps
+- **Nothing committed.** Changed: `CLAUDE.md` (Auth line) and this entry.
+  `.env` had two names renamed; it is not tracked.
+- **The second sign-in is not checked.** The user hasn't logged out and
+  signed in again. "Same Google account, no new row" is only tested against
+  the mock from session 37, not live.
+- **Google sign-in is tested only on localhost**, with one account, in
+  Testing mode. The live site still has no Google sign-in and has no keys.
+- **The CloudFront plan is unverified on every point.** The console labels
+  are from memory. Google may want `dxxxx.cloudfront.net` on the consent
+  screen's Authorized domains before it accepts the redirect. "Publishing
+  with basic scopes needs no Google review" is from memory. Newer AWS
+  accounts can be blocked from CloudFront until a support ticket verifies
+  the account.
+- **Known catches in the plan:**
+  - CloudFront cuts requests at 60s. Gunicorn allows 120s, and
+    `_retry_429_for` alone can wait up to 60s, so a slow photo read can 504.
+  - With `x_for=1`, rate limits see the CloudFront edge's IP, not the
+    student's, so the guest cap (5 new accounts an hour per IP) is shared
+    per edge. The fix is `x_for=2`, but only after the ALB security group
+    lets in CloudFront traffic only (its managed prefix list). Before that,
+    clients could forge their IP.
+  - The plain `http://…elb…` address stays open. Once `OLLM_HTTPS=1` is set,
+    logins there break (https-only cookies).
+  - The CloudFront → ALB leg is plain HTTP.
+- **The AWS CLI isn't installed on this Windows machine.** Earlier deploys
+  ran from the Linux one, so the CloudFront steps are console clicks unless
+  it gets installed here.
+- **Session 40's key-rotation to-do:** status unknown, not checked this
+  session. The new Google client secret sits in this machine's `.env`.
