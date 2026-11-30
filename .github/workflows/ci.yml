@@ -50,9 +50,11 @@ jobs:
         with:
           python-version: '3.12'   # matches the Dockerfile and the Graviton box
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt -r requirements-dev.txt
       - name: pyflakes
         run: git ls-files '*.py' | xargs python -m pyflakes
       - name: Regression checks (free, no model calls)
@@ -61,6 +63,8 @@ jobs:
         run: python -m evals.test_step_checkers
       - name: Flask smoke tests
         run: python ci/smoke_test.py
+      - name: pytest (tests/, free tests only — live ones need a key and cost tokens)
+        run: python -m pytest -m "not live" -v
 
   docker:
     name: Docker image builds
