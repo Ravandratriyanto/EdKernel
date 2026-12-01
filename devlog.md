@@ -6041,3 +6041,116 @@ one-line question would have saved the detour.
   it gets installed here.
 - **Session 40's key-rotation to-do:** status unknown, not checked this
   session. The new Google client secret sits in this machine's `.env`.
+
+## Session 42 — 2026-11-26 to 2026-12-01
+
+**The competition is over.** The user, 2026-12-01: everything was submitted,
+the OpenCV AI Competition 2026 has passed, and EdKernel did not win. Work
+goes on after it. I don't know the date of the result, the feedback (if
+any) or what was in the final submission beyond what the devlog already
+says, so none of that is written here.
+
+The rest of the session was a **real test folder**, copied from the shape
+of `D:\Ratsniffer\ratsniffer\tests`. The reason: Sophie still fumbles
+slightly tricky messages. The screenshot the user sent shows "are u
+inspired by Sophie Rain" answered with "Go ahead!", and "why Sophie" answered
+with a made-up reason.
+
+### The test folder (commit `808e9be`, 2026-11-30, pushed)
+- **Layout, Ratsniffer-style.** One file per code file, named
+  `tests/test_<codefile>.py` (the user's rule). Test names are sentences.
+  Slow or outside things (Groq, the camera pipeline, the clock) are faked
+  with `monkeypatch`.
+- **`pytest.ini`.** `testpaths = tests`, a `live` marker, and
+  `addopts = -ra -m "not live"`, so plain `pytest` never spends Groq tokens.
+  This was added after a plain `pytest` ran the live tests (the `.env` has
+  an `API_KEY`) and burned tokens. Run live tests with `pytest -m live`.
+- **`tests/conftest.py`** puts the repo on `sys.path`, `chdir`s there, points
+  `DB_DIR` at a temp folder, removes `DEV_BYPASS_AUTH`, and skips `live`
+  tests when there is no `API_KEY`.
+- **`requirements-dev.txt`**: `pytest==9.1.1`.
+- **CI.** `ci.yml` now installs both requirement files and runs
+  `python -m pytest -m "not live" -v` after the smoke tests. New
+  `live-tests.yml`: manual only (`workflow_dispatch`). It needs a repo secret
+  `API_KEY`, and it fails early if the secret is missing.
+- **Files and counts (free suite: 28 passed, 4 deselected):**
+  - `test_prompts.py` (11): the class name really reaches the class prompt
+    (the `.replace()` trap from session 40), every tutor prompt names Sophie
+    Germain, the verdict marker only counts when it is last, `[OPEN]` gives
+    no verdict, a marker-only reply gets words, and the hint ladder climbs
+    one step per wrong answer. Short `ids=` were added, so `-v` no longer
+    prints whole prompts as test names.
+  - `test_quizbank.py` (7): missing / broken / not-a-list banks give `[]`,
+    quiz names keep file order, no name counts as "Quiz", an unknown name
+    falls back to the first quiz, `pick` takes the first n.
+  - `test_ratelimit.py` (9): login lockout counts, expiry, clear, one locked
+    key blocks the whole check; the per-call limiter refuses with the right
+    wait, opens again after the window, and a refused call uses up no key.
+  - `test_app.py`: one free test (quiz answers never reach the browser,
+    through `_public_questions`) and 4 `live` tests (below). `@pytest.mark.live`
+    is set per test, not module-wide, and the 25s pause only runs after live
+    tests.
+- **Who typed what.** The user typed `test_quizbank.py` and
+  `test_ratelimit.py` from code I had run first. Both had typos (a `for i range`
+  syntax error, `quizzbank`, `_clokc`, `max_failure`, `record_failures`), a
+  test with no `assert`, and two tests merged into one. On "fix it please" I
+  replaced both with the drafts I had already checked.
+
+### Live tests: the "Go ahead!" bug
+- **Cause.** The model really outputs "Go ahead!". It comes from the
+  meta-question rule in `TUTOR_SYSTEM_PROMPT` ("'I have a question', 'can I
+  ask something' … say 'Go ahead!'"), which fires on messages that already
+  contain the question.
+- **Before the fix:** 2 fail (`not Lana or what why Sophie`, `are u inspired
+  by Sophie Rain`), 2 pass (`why are you called Sophie?`, and the control
+  `can I ask something`, which must keep getting "Go ahead!").
+- **Fix written, not typed.** It narrows the meta-question rule to "says they
+  want to ask but hasn't asked yet" and adds a "questions about you" line
+  (named after Sophie Germain, one sentence, back to the lesson). One trial
+  run with the fix was cut short by a network error (`getaddrinfo failed`),
+  so **the fix has never been tested end to end.**
+
+### Drafted, not in the repo yet
+- `test_client.py` (7, `core/llm/client.py`): Groq faked through
+  `sys.modules`; checks `timeout=60` and `max_retries=0`, only
+  `role`/`content` sent, temperature 0, token counts read, audio over 25MB
+  refused before any upload.
+- `test_step_checker.py` (22): `_retry_delay` reads "try again in Ns" (+1s,
+  capped at 65), backs off 3/6/12; "Connection error." is retried, a real
+  bug is not; `_same_line` cases from CLAUDE.md; `_low_confidence`;
+  `_upscale` to 96px, capped at 6x; `check_working` end to end with the
+  photo and model faked (first wrong line flagged with category, copied
+  line skipped, unknown category becomes `other`).
+- Both pass against the real code (29 passed) in my scratchpad. The user is
+  typing `test_client.py`; right now it doesn't parse (line 14 indentation).
+  **Note:** the retry helpers live in `step_checker.py`, not `client.py`. I
+  said `client.py` first and corrected it.
+
+### Questions answered, nothing built
+- **Padangnese (Minangkabau) replies.** You can't add a language to the
+  model, only tell it in the prompt. Options, smallest first: a "reply in the
+  student's language" rule, a per-class `language` in `manifest.json`, a
+  per-student toggle. Risk: Minang is low-resource, so the model may write
+  Indonesian with a few Minang words. Only a Minang speaker can judge that.
+  No live test has been run.
+- **The cat-clapping VS Code extension** fires only when a command *ends*
+  with exit code 0. `python app.py` is a server and never ends; `pytest`
+  passing does trigger it.
+
+### Known issues / honest gaps
+- **The prompt fix isn't typed** (`core/prompts.py:4`). The two screenshot
+  cases still fail live.
+- **`tests/test_client.py` is half typed and untracked.** Committed as it is,
+  it breaks collection, and the whole CI pytest step fails.
+- **Not checked on GitHub:** whether the new CI pytest step passed for
+  `808e9be` (`gh` isn't logged in on this machine), and whether the
+  `API_KEY` secret for `live-tests.yml` exists.
+- **Found while testing, not fixed:**
+  - `/api/reply` uses the system prompt the browser sends and drops the
+    class prompt (`_, collection = _curriculum_params(data)`).
+  - `evals/conversations.py` tests the raw `TUTOR_SYSTEM_PROMPT`, not the
+    class prompt students get.
+- **Still open from session 41:** the second Google sign-in, the CloudFront
+  plan, key rotation.
+- **Not in the test folder yet:** `users.py`, `segment.py`, and the free
+  route tests still living in `ci/smoke_test.py`.

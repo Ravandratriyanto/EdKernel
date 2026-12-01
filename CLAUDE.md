@@ -2,8 +2,9 @@
 
 ## The project
 
-**EdKernel** — Socratic SAT/A-level AI tutor built for the OpenCV AI Competition 2026.
-Submitted grant proposal; competition deadline is end of 2026.
+**EdKernel** — Socratic SAT/A-level AI tutor, first built for the OpenCV AI Competition
+2026. That is **over**: submitted, did not win (user, 2026-12-01). The project goes on;
+where it goes next is the user's call.
 `devlog.md` is the running history (newest entry at the bottom). At the start of a
 session read **only the last `## Session` entry** (`grep -n "^## Session" devlog.md`) —
 the file is ~80k tokens, never load it whole. Reference sections (archive, test
@@ -106,7 +107,7 @@ What that means in practice:
 
 **Bias toward action, not questions.** When the task is clear, make the reasonable call and do it. Do not pause to ask which approach, which file, or whether to proceed — just go. They will redirect if needed. But for facts only the user knows (what students said, what happened in the lab), ask — don't fill the gap from the devlog.
 
-**Say when you disagree, and say when you were wrong.** If a request conflicts with the scored work, the deadline or an earlier decision, say so in one line, then do what they decide. When the user corrects you, fix it everywhere it was written, not just in the reply.
+**Say when you disagree, and say when you were wrong.** If a request conflicts with an earlier decision or something already built, say so in one line, then do what they decide. When the user corrects you, fix it everywhere it was written, not just in the reply.
 
 **Established split:** Claude does frontend (`static/`) directly; the user types
 backend (`core/`, `app.py`, `users.py`) to learn it — give file + exact change + syntax
@@ -146,9 +147,16 @@ bucket now, so budget the 200k TPD accordingly. Check
 `qwen3.8` also returns transient **503 "over capacity"** under load, which killed
 3-4 cases per run even with backoff. Retries help; luck helps more.
 
-## Current state (as of 2026-10-22 — REWRITE this section each session, keep it short)
+## Current state (as of 2026-12-01 — REWRITE this section each session, keep it short)
 
-Verified against the code on 2026-10-22. History lives in the devlog, not here.
+Lab/deploy lines last verified against the code on 2026-10-22; tests line on 2026-12-01.
+History lives in the devlog, not here.
+
+**Tests:** `python -m pytest` runs the free suite (no tokens; CI runs it on every push).
+`python -m pytest -m live` calls real Groq through the app's routes (manual, paced;
+GitHub: Actions → "Live tests", needs the `API_KEY` repo secret). One file per code
+file: `tests/test_<codefile>.py`. The 2 "Go ahead!" live tests fail until the
+meta-question fix in `core/prompts.py` is typed.
 
 **Deploy:** AWS ECS Fargate + ALB `edkernel-alb-1135643304.ap-southeast-1.elb.amazonaws.com`.
 Last recorded redeploy: session 31. Everything since is **not deployed**.
@@ -184,10 +192,6 @@ start; Manim renderer; quiz photo grading; `bench/graviton_standalone.py` has a 
 
 **Unverified:** `start-lab.bat` on Windows; a full `start-lab.sh` launch; quiz maths + guest button in a real browser;
 Bedrock (AWS hold case 178878401900360); the `CHECK_PROMPT` notation fix.
-
-**Top scored work (still not started):** 5-min demo video (required deliverable);
-Impact evidence is one 3-student lab (2026-10-23) + informal spoken feedback, no pre-test; confirm the real submission
-deadline (unreconciled since session 33).
 
 **Already done — don't re-propose:** HoughLinesP → contour deskew; `dev.html` exists;
 emoji → SVG swap; `_fetch_pdf` redirect hole closed; `/api/reply` errors show in the
@@ -294,7 +298,11 @@ Last full run 2026-10-23 (session 40), all 9 scored:
 - Tab-switch anti-cheat: use the `visibilitychange` event (checks `document.hidden`), NOT `window` `blur`. `blur` false-fires when the user clicks DevTools or the window merely loses focus.
 - Docker `--no-cache` builds via the background-task runner sometimes produced the same image digest (cached layers / wrong context). Verify the built image actually contains an edit with `docker run --rm <img> grep ... /app/static/index.html` before pushing, and build with an explicit context path.
 
-## Competition context
+## Competition context (over — kept for reference)
+
+The competition has passed; EdKernel did not win (2026-12-01). Nothing below is a
+deadline or a scoring rule any more. Don't steer work toward it unless the user
+enters another competition.
 
 **OpenCV AI Competition 2026** — judging weights:
 - OpenCV 5 depth (30%) — pipeline must genuinely use OpenCV 5 APIs
@@ -315,5 +323,3 @@ frontier models read handwriting better. Defensible claims: deterministic ground
 on real paper · evidence-derived misconception map · open/self-hostable.
 `~/Desktop/photo-db` (face-recognition gallery) was considered as a pivot and
 **rejected** — don't reopen it as the competition entry.
-**Pattern to watch:** new features (animations, notes, gamification, admin rewrite)
-keep landing while the scored work above sits idle. Say so when it happens.
