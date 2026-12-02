@@ -28,6 +28,7 @@ app.py (Flask + /v1/ Blueprint via api_v1.py, Bearer auth)
        ├─ check.py         – run() — one-shot answer check
        ├─ questions.py     – PDF → question list (pypdf + fitz/vision fallback)
        ├─ prompts.py       – TUTOR_SYSTEM_PROMPT, HINT_LADDER, CHECK_SIGNAL, strip_signal()
+       ├─ languages.py     – reply languages (en / id live; min waits for native examples)
        ├─ notes.py         – notes_from_text() — PDF/YouTube text → Markdown revision notes
        ├─ transcripts.py   – YouTube captions; no-captions fallback via yt-dlp + Whisper + keyframes
        ├─ keyframes.py     – extract_keyframes() — OpenCV scene dedupe, keeps last frame per scene

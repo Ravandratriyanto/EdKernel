@@ -6121,8 +6121,10 @@ with a made-up reason.
   `_upscale` to 96px, capped at 6x; `check_working` end to end with the
   photo and model faked (first wrong line flagged with category, copied
   line skipped, unknown category becomes `other`).
-- Both pass against the real code (29 passed) in my scratchpad. The user is
-  typing `test_client.py`; right now it doesn't parse (line 14 indentation).
+- **Update 2026-12-02:** both are now in `tests/` (on "can u please finish it":
+  the user had typed the first 17 lines of `test_client.py`; I put in the checked
+  drafts). Free suite: **57 passed, 4 deselected**. Commit `42637a1` had pushed the
+  half-typed `test_client.py`, so CI was red on it until these files go in.
   **Note:** the retry helpers live in `step_checker.py`, not `client.py`. I
   said `client.py` first and corrected it.
 
@@ -6140,8 +6142,8 @@ with a made-up reason.
 ### Known issues / honest gaps
 - **The prompt fix isn't typed** (`core/prompts.py:4`). The two screenshot
   cases still fail live.
-- **`tests/test_client.py` is half typed and untracked.** Committed as it is,
-  it breaks collection, and the whole CI pytest step fails.
+- **`test_client.py` / `test_step_checker.py`** were not committed when this
+  entry was written (see the update above).
 - **Not checked on GitHub:** whether the new CI pytest step passed for
   `808e9be` (`gh` isn't logged in on this machine), and whether the
   `API_KEY` secret for `live-tests.yml` exists.

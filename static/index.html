@@ -415,6 +415,15 @@
       font-size: 0.82rem; font-weight: 500; transition: background 0.15s;
     }
     #btn-new-lesson:hover { background: rgba(255,255,255,0.08); }
+    .lang-pick {
+      display: flex; align-items: center; gap: 8px; margin-top: 10px;
+      font-size: 0.75rem; color: #94a3b8;
+    }
+    .lang-pick select {
+      flex: 1; min-width: 0; background: #1f1f3a; color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 6px;
+      padding: 5px 6px; font-size: 0.8rem; cursor: pointer;
+    }
 
     #session-list { flex: 1; overflow-y: auto; padding: 8px; }
 
@@ -1417,6 +1426,13 @@
 <aside id="sidebar">
   <div id="sidebar-head">
     <button id="btn-new-lesson" onclick="newLesson()">+ New lesson</button>
+    <label class="lang-pick">Language
+      <select id="lang-select" onchange="setLanguage(this.value)" title="The language Sophie replies in">
+        <option value="en">English</option>
+        <option value="id">Bahasa Indonesia</option>
+        <!-- Baso Minang ('min') waits for native-speaker example lines: see core/languages.py -->
+      </select>
+    </label>
   </div>
   <div id="session-list"></div>
 </aside>
@@ -1689,6 +1705,19 @@
 
   loadPrefs();
 
+  /* ---- reply language (sent with every tutor request; codes match core/languages.py) ---- */
+  const LANG_KEY = 'ollm_lang';
+  let language = 'en';
+  try { language = localStorage.getItem(LANG_KEY) || 'en'; } catch {}
+  function setLanguage(code) {
+    const sel = document.getElementById('lang-select');
+    sel.value = code;
+    language = sel.value || 'en';      // a code with no option (old or removed) falls back to English
+    sel.value = language;
+    try { localStorage.setItem(LANG_KEY, language); } catch {}
+  }
+  setLanguage(language);
+
   function setProvider(p) {
     provider = p;
     document.getElementById('btn-ollama').classList.toggle('active',  p === 'ollama');
@@ -1752,7 +1781,7 @@
 
   function basePayload() {
     const p = { provider, model: model(), host: host(), api_key: apiKey(),
-                session_id: sessionId };
+                session_id: sessionId, language };
     if (currentCurriculumId) p.curriculum_id = currentCurriculumId;
     return p;
   }

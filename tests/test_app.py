@@ -14,6 +14,7 @@ copy of TUTOR_SYSTEM_PROMPT.
 """
 import copy
 import os
+import re
 import time
 
 import pytest
@@ -77,6 +78,31 @@ def test_a_real_meta_question_still_gets_go_ahead(client, small_talk):
     assert 'go ahead' in out.lower(), out
 
 
+def test_the_chosen_language_reaches_the_model(client, monkeypatch):
+    """Free: the model and the reference search are faked; this checks the plumbing only."""
+    import app as A
+    from core.languages import language_note, language_rule
+    from core.llm.client import LLMText
+    sent = []
+
+    def fake_chat(messages, **kw):
+        sent.append(copy.deepcopy(messages))
+        return LLMText('Halo!')
+
+    monkeypatch.setattr(A, 'chat', fake_chat)
+    monkeypatch.setattr(A, 'retrieve', lambda *a, **k: [])
+    r = client.post('/api/start', json={**BASE, 'topic': 'hi', 'language': 'id'})
+    assert r.status_code == 200, r.get_json()
+    assert sent[0][0]['content'].endswith(language_rule('id'))    # last, after the question bank
+
+    sent.clear()
+    r = client.post('/api/reply', json={**BASE, 'messages': r.get_json()['messages'],
+                                        'input': 'x = 4', 'language': 'id'})
+    assert r.status_code == 200, r.get_json()
+    tutor_call = next(m for m in sent if m[0]['role'] == 'system')
+    assert tutor_call[-1]['content'] == 'x = 4' + language_note('id')
+
+
 def test_quiz_answers_never_reach_the_browser():
     from app import _public_questions
     full = [{'id': 'q1', 'text': 'What is 2 + 2?',
@@ -86,3 +112,38 @@ def test_quiz_answers_never_reach_the_browser():
     assert len(out) == 1
     assert not ({'answer', 'working'} & set(out[0]))
     assert out[0]['id'] == 'q1' and out[0]['text'] == 'What is 2 + 2?' and out[0]['options'] == full[0]['options']
+
+
+# Common Indonesian words, and English ones that should not show up in an Indonesian reply.
+_ID_WORDS = {'yang', 'dan', 'kamu', 'benar', 'betul', 'bagus', 'tepat', 'sudah', 'itu', 'ini',
+             'dari', 'untuk', 'jadi', 'apa', 'dengan', 'kedua', 'sisi', 'nilai', 'coba', 'hebat'}
+_EN_WORDS = {'the', 'you', 'your', 'great', 'correct', 'and', 'what', 'both', 'sides'}
+
+
+def _words(text):
+    return set(re.findall(r'[a-z]+', text.lower()))
+
+
+@pytest.mark.live
+def test_indonesian_lesson_replies_in_indonesian_and_still_marks_answers(client):
+    r = client.post('/api/start', json={**BASE, 'topic': 'Selesaikan $2x + 3 = 11$', 'language': 'id'})
+    assert r.status_code == 200, r.get_json()
+    r = client.post('/api/reply', json={**BASE, 'messages': r.get_json()['messages'],
+                                        'input': 'x = 4', 'language': 'id'})
+    data = r.get_json()
+    assert data['correct'] is True, data['response']
+    words = _words(data['response'])
+    assert words & _ID_WORDS, data['response']
+    assert not words & _EN_WORDS, data['response']
+
+
+@pytest.mark.live
+def test_switching_to_indonesian_mid_lesson_switches_the_reply(client):
+    # The lesson starts in English; /api/reply alone has to carry the switch.
+    r = client.post('/api/start', json={**BASE, 'topic': 'Solve $2x + 3 = 11$'})
+    assert r.status_code == 200, r.get_json()
+    r = client.post('/api/reply', json={**BASE, 'messages': r.get_json()['messages'],
+                                        'input': 'idk', 'language': 'id'})
+    out = r.get_json()['response']
+    assert _words(out) & _ID_WORDS, out
+    assert not _words(out) & _EN_WORDS, out

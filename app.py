@@ -40,6 +40,7 @@ import settings as _settings
 from api_v1 import v1
 from ratelimit import RateLimiter, SlidingWindowLimiter
 from core.prompts import build_check_prompt, tutor_reply as _tutor_reply, TUTOR_SYSTEM_PROMPT, hint_note
+from core.languages import language_note, language_rule
 load_dotenv()
 app = Flask(__name__, static_folder='static')
 # Signs Flask's own session cookie, which only carries the OAuth state/nonce
@@ -525,6 +526,8 @@ def api_start():
                         system_prompt += '\n\nQuestion bank for this curriculum (use these when quizzing the student — present them one at a time, never reveal the answer until the student has attempted it):\n' + '\n'.join(q_lines)
             except Exception:
                 pass
+    # Last, after the question bank, so it can override the prompt's 'write in English'.
+    system_prompt += language_rule(data.get('language'))
     context_chunks = retrieve(topic, collection_name=collection)
     context = '\n\n'.join(context_chunks) if context_chunks else ''
     context_prefix = f'Reference material:\n{context}\n\n' if context else ''
@@ -576,7 +579,8 @@ def api_reply():
             log_turn('papers', session_id=data.get('session_id', ''), user_id=g.user['id'], mode='learn', topic=intent['topic'] or topic, provider=provider, model=model, input=user_input, output=reply, correct=None, wrong_streak=wrong_streak, attachment=attachment_meta(attachment), tokens={}, latency_ms=round((time.monotonic() - started) * 1000))
             return jsonify({'response': reply, 'messages': _strip_images(messages), 'done': False, 'correct': None, 'papers': papers})
     detected_question = data.get('detected_question', '')
-    user_msg = {'role': 'user', 'content': user_input + hint_note(wrong_streak)}
+    # The browser sends the system prompt back, so the language is repeated every turn.
+    user_msg = {'role': 'user', 'content': user_input + hint_note(wrong_streak) + language_note(data.get('language'))}
     if detected_question:
         user_msg['content'] += f"\n\n[Question from the student's image: {detected_question}]"
     if attachment:
@@ -672,7 +676,7 @@ def api_check():
     context = '\n\n'.join(context_chunks) if context_chunks else ''
     context_prefix = f'Reference material:\n{context}\n\n' if context else ''
     if attachment and attachment.get('type') == 'image' and (provider == 'ollama'):
-        messages = [{'role': 'system', 'content': system_prompt}, {'role': 'user', 'content': build_check_prompt(question, answer, context_prefix=context_prefix, note='The student also attached an image for context. '), 'images': [attachment['b64']]}]
+        messages = [{'role': 'system', 'content': system_prompt}, {'role': 'user', 'content': build_check_prompt(question, answer, context_prefix=context_prefix, note='The student also attached an image for context. ') + language_note(data.get('language')), 'images': [attachment['b64']]}]
         started = time.monotonic()
         raw = chat(messages, model=model, host=host, provider=provider, api_key=api_key)
         response, correct = _tutor_reply(raw)
@@ -682,7 +686,8 @@ def api_check():
     image_context = ''
     if attachment and attachment.get('type') == 'image':
         image_context = _transcription_note(attachment, provider, model, host, api_key, vision_model).strip() + '\n\n'
-    prompt = build_check_prompt(question, answer, context_prefix=context_prefix)
+    # The Groq path sends no system prompt, so the language note goes on the prompt itself.
+    prompt = build_check_prompt(question, answer, context_prefix=context_prefix) + language_note(data.get('language'))
     started = time.monotonic()
     raw = generate(prompt, model=model, host=host, provider=provider, api_key=api_key)
     response, correct = _tutor_reply(raw)
