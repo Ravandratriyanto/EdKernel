@@ -1715,6 +1715,12 @@
     language = sel.value || 'en';      // a code with no option (old or removed) falls back to English
     sel.value = language;
     try { localStorage.setItem(LANG_KEY, language); } catch {}
+    // If the greeting is still the only thing in the chat, say it again in the new language.
+    const area = document.getElementById('chat-area');
+    if (area && area.children.length === 1 && area.firstElementChild.dataset.greeting) {
+      clearChat();
+      greet();
+    }
   }
   setLanguage(language);
 
@@ -1764,6 +1770,18 @@
   }
 
   function clearChat() { document.getElementById('chat-area').innerHTML = ''; }
+
+  // Sophie speaks first, so the student doesn't have to open with "hi".
+  // Shown only — not added to `messages`, so the model never sees it and it costs no tokens.
+  const GREETING = {
+    en: "Hello World. I'm Sophie. How can I help you?",
+    id: 'Halo Dunia. Aku Sophie. Ada yang bisa aku bantu?',
+  };
+  function greet() {
+    if (document.getElementById('chat-area').children.length) return;   // only on an empty chat
+    appendBubble('tutor', GREETING[language] || GREETING.en);
+    document.getElementById('chat-area').lastElementChild.dataset.greeting = '1';
+  }
 
   function resetLearnUI() {
     document.getElementById('topic-row').classList.remove('hidden');
@@ -2248,6 +2266,7 @@
     if (busy) return;
     currentSessionOpen = null;
     setMode('learn');
+    greet();
     loadSessions();
     // stay in the same class — curriculum_id is unchanged
   }
@@ -3459,6 +3478,7 @@
 
   function enterTutor() {
     setMode('learn');
+    greet();
     document.getElementById('header-class-name').textContent =
       document.getElementById('canvas-title').textContent;
     showChatView();

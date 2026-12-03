@@ -39,7 +39,7 @@ wait_for_port() {
     return 1
 }
 
-echo "Starting OLLM Tutor..."
+echo "Starting EdKernel..."
 
 if port_open "$OLLAMA_PORT"; then
     echo "Ollama already running on port $OLLAMA_PORT"
@@ -61,12 +61,23 @@ else
     echo "No .venv found — using $PYTHON"
 fi
 
+# Packages the app needs. Fail now with the fix, not later inside flask.log.
+# (A venv copied from another folder or machine is the usual cause.)
+if ! "$PYTHON" -c "import flask, authlib, dotenv, groq, cv2, chromadb" 2>/dev/null; then
+    echo "Some Python packages are missing or broken. Rebuild the venv:" >&2
+    echo "    python -m venv .venv" >&2
+    echo "    .venv/bin/python -m pip install -r requirements.txt -r requirements-dev.txt" >&2
+    exit 1
+fi
+
 echo
 "$PYTHON" keycheck.py
 echo
 
 if port_open "$FLASK_PORT"; then
     echo "Port $FLASK_PORT is already in use — is the app already running?" >&2
+    ss -ltnp "sport = :$FLASK_PORT" 2>/dev/null | tail -n +2 >&2 || true
+    echo "Stop it with:  fuser -k $FLASK_PORT/tcp" >&2
     exit 1
 fi
 
@@ -90,7 +101,7 @@ else
 fi
 
 echo
-echo "OLLM Tutor running at $URL"
+echo "EdKernel running at $URL"
 echo "Press Ctrl+C to stop."
 echo
 

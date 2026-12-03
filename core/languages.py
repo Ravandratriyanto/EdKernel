@@ -80,4 +80,5 @@ def language_note(code) -> str:
     lang = LANGUAGES[normalise(code)]
     if not lang['rule']:
         return ''
-    return f"\n\n[Tutor note: reply in {lang['name']}. Keep the markers and 'Topic complete.' in English.]"
+    return (f"\n\n[Tutor note: reply in {lang['name']}. If you mark an answer, the [CORRECT], [WRONG] or [OPEN] "
+            "marker stays in English, on its own line, as the very last thing in your reply.]")
