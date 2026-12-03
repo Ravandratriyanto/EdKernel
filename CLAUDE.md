@@ -148,16 +148,27 @@ bucket now, so budget the 200k TPD accordingly. Check
 `qwen3.8` also returns transient **503 "over capacity"** under load, which killed
 3-4 cases per run even with backoff. Retries help; luck helps more.
 
-## Current state (as of 2026-12-01 — REWRITE this section each session, keep it short)
+## Current state (as of 2026-12-03 — REWRITE this section each session, keep it short)
 
-Lab/deploy lines last verified against the code on 2026-10-22; tests line on 2026-12-01.
-History lives in the devlog, not here.
+Lab/deploy lines last verified against the code on 2026-10-22; tests, CI and laptop
+lines on 2026-12-03. History lives in the devlog, not here.
 
-**Tests:** `python -m pytest` runs the free suite (no tokens; CI runs it on every push).
-`python -m pytest -m live` calls real Groq through the app's routes (manual, paced;
-GitHub: Actions → "Live tests", needs the `API_KEY` repo secret). One file per code
-file: `tests/test_<codefile>.py`. The 2 "Go ahead!" live tests fail until the
-meta-question fix in `core/prompts.py` is typed.
+**Machine:** new Arch laptop since 2026-12-02. Use `.venv/bin/python` (rebuilt
+2026-12-02 from the pinned requirements). `.env` here lacks the Google keys.
+
+**Tests:** `python -m pytest` runs the free suite — **101 passed, 6 deselected** (no
+tokens). `python -m pytest -m live` calls real Groq through the app's routes (manual,
+paced; GitHub: Actions → "Live tests", needs the `API_KEY` repo secret). One file per
+code file: `tests/test_<codefile>.py`; `users.py` and `segment.py` now have theirs.
+The 2 "Go ahead!" live tests fail until the meta-question fix in `core/prompts.py` is
+typed; the 2 Indonesian live tests pass.
+
+**CI is red at pyflakes** (7 unused-name warnings, listed in devlog session 43). It is
+the first step of the Python job, so the pytest step has probably never run on GitHub.
+Fix those first.
+
+**Languages:** `en` / `id` live, `min` parked (needs native-speaker example lines).
+Sophie greets first ("Hello World. I'm Sophie. How can I help you?"), frontend only.
 
 **Deploy:** AWS ECS Fargate + ALB `edkernel-alb-1135643304.ap-southeast-1.elb.amazonaws.com`.
 Last recorded redeploy: session 31. Everything since is **not deployed**.
@@ -185,13 +196,20 @@ still valid.
 `/api/practice_from_error`; no CSRF; curricula have no owner.
 
 **Open — correctness:** generated MCQs put every answer on A; notes model makes arithmetic
-slips.
+slips; `/api/check` drops image/PDF attachments on the Groq path (still pays for the
+vision call); the side check `_eval_call` sees only Sophie's last message, so a lost
+marker can save a right answer as wrong; Indonesian replies sometimes open "Yes!".
+
+**Open — licence:** `LICENSE` is Apache 2.0, but the 88 PMT PDFs in
+`curricula_archive/gcse-maths/reference/` aren't ours to license (user's call whether to
+untrack them); `NOTICE` needs a name.
 
 **Open — features:** quiz bank has no editing UI; ingest doesn't run on container
 start; Manim renderer; quiz photo grading; `bench/graviton_standalone.py` has a stale
 `segment()` — re-sync before quoting COOL numbers.
 
-**Unverified:** `start-lab.bat` on Windows; a full `start-lab.sh` launch; quiz maths + guest button in a real browser;
+**Unverified:** `start-lab.bat` on Windows; a full `start-lab.sh` launch; the 2026-12-02
+`start.sh` edits (package check, port message); quiz maths + guest button in a real browser;
 Bedrock (AWS hold case 178878401900360); the `CHECK_PROMPT` notation fix.
 
 **Already done — don't re-propose:** HoughLinesP → contour deskew; `dev.html` exists;
